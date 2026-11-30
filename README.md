@@ -1,284 +1,197 @@
-# CE — Context Environments
+<p align="center">
+  <img src="docs/hero.jpg" alt="One YAML file defines the whole role: base image, tools, context and agent" width="860">
+</p>
+
+<h1 align="center">CE — Context Environments</h1>
+
+<p align="center">
+  <b>Disposable microVMs for coding agents. Your context inside; the model key outside.</b>
+</p>
 
 > **This is an idea, not a product.** CE is a working prototype of what
 > coding-agent environments could be. Expect rough edges; everything here — the
 > recipe format, the context layers, the secret proxy — is meant to be changed.
 > Fork it, rewrite it, make it yours.
 
-**One command gives a coding agent a fresh, disposable microVM that already has
-the right tools, your preferences, its skills, and a working model login, but
-never sees your API key.**
+<p align="center">
+  <a href="https://github.com/GotinhaAzul/context-environments/actions/workflows/tests.yml"><img src="https://github.com/GotinhaAzul/context-environments/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-blue.svg" alt="Python 3.10+">
+  <a href="https://github.com/superradcompany/microsandbox"><img src="https://img.shields.io/badge/isolation-microVM-ff7a59.svg" alt="Isolation: microVM"></a>
+  <a href="#contributing"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome"></a>
+</p>
 
-```bash
-ce login          # once: paste your OpenCode Go key (hidden, stored encrypted)
-ce frontend       # OpenCode in a microVM with Node, pnpm, headless Chromium
-```
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#let-your-agent-set-it-up">Let your agent set it up</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#recipes">Recipes</a> ·
+  <a href="#harnesses">Harnesses</a> ·
+  <a href="#documentation">Docs</a>
+</p>
 
-## Why this exists
+## What is CE?
 
-Running an AI coding agent directly on your machine has two problems that pull
-in opposite directions:
+A coding agent on your machine can read `~/.ssh`, every `.env` and reach any
+host. A blank container fixes the blast radius — and forgets everything that
+makes the agent useful.
 
-- **It's too powerful.** The agent can read your SSH keys, browser profiles and
-  `.env` files, and reach any host on the internet. One bad prompt injection
-  in a README or issue, and that access works against you.
-- **It's too blank.** A clean container fixes the blast radius, but then every
-  session starts from zero: install the tools, re-explain your conventions, log
-  in to the model provider again (which usually means copying the API key
-  *into* the sandbox, where the agent can read it).
+CE is the middle. A **recipe** declares the role: base image, tools, context,
+skills, network and login. `ce` turns it into a cached image and a disposable
+microVM. The agent gets what the role needs; your files and keys stay outside.
 
-CE treats an agent environment as a **recipe**, a small YAML file that says
-what the role needs, and turns it into an isolated microVM:
+- **Reproducible** — recipe → hash → cached OCI image; a lockfile records what ran.
+- **Context on boot** — user, role and project layers land in `AGENTS.md`.
+- **Small blast radius** — allowlisted egress; no host mounts unless you ask.
+- **A login it can't read** — the VM sees a placeholder; the proxy swaps in the
+  real key only for the provider's hosts.
 
-| You declare | CE provides |
-|---|---|
-| base image, packages, build steps | a cached OCI image (built once, reused by hash) |
-| the agent harness and version | OpenCode installed from a pinned, SHA256-verified release |
-| context layers and skills | `AGENTS.md` with your preferences, the role's rules, skills |
-| network allowlist | everything else is blocked |
-| `logins: [opencode-go]` | the agent can **use** your key but cannot **read** it |
-
-Each session is disposable: when you exit, the VM and everything in it are
-gone, unless you mounted a project directory.
-
-### How the login stays secret
-
-```
-host                                  microVM
-────                                  ───────
-~/.config/ce/logins/opencode-go.cred  OPENCODE_API_KEY=$MSB_OPENCODE_API_KEY
-  (systemd-creds, bound to                     │  (only a placeholder)
-   this host and user)                         ▼
-        │                              OpenCode → https://opencode.ai
-        ▼                                      │
-   ce ──env──► msb create --secret ─► TLS proxy swaps placeholder → real key
-                                       only for opencode.ai; any other host
-                                       gets "secret_policy_denied"
-```
-
-The key never enters the VM's memory, files or environment, never appears in a
-command line, and is never written to a manifest or lockfile. A compromised
-agent can spend your quota on `opencode.ai` while the session lives, but it
-can't take the key with it.
-
-## Setup
-
-### 1. Requirements
-
-- Linux x86-64 with KVM (microsandbox runs real microVMs)
-- [Docker](https://docs.docker.com/engine/install/): your user must be in the
-  `docker` group (log in again after `usermod -aG docker $USER`)
-  Run `msb` lifecycle commands (`ce stop`, `ce rm`, `ce exec`) in the same
-  docker-group context that created the sandbox: if the shell started before the
-  group was added, use `newgrp docker` or log in again, otherwise msb can fail
-  with `cannot prove runtime ownership`.
-- [microsandbox](https://github.com/superradcompany/microsandbox) `msb`
-  **0.8 or newer** (protected secrets need `msb create --secret`)
-- Python 3.10+ with PyYAML (`pip install pyyaml`, or your distro's package)
-- `systemd-creds` (systemd 256+) to encrypt logins. Optional: without it the
-  key is stored in a `0600` file instead
-
-### 2. Install
+## Quick start
 
 ```bash
 git clone https://github.com/GotinhaAzul/context-environments.git
 cd context-environments
-ln -s "$PWD/ce" ~/.local/bin/ce      # any directory on your PATH works
+ln -s "$PWD/ce" ~/.local/bin/ce
 ce doctor
+ce login          # store your model key (hidden, encrypted)
+ce frontend       # agent + Node, pnpm and Chromium in a disposable microVM
 ```
 
-`ce doctor` checks Docker, msb, secret support, systemd-creds, your context
-layer, logins and recipes, and tells you what to fix:
+Linux x86-64 with KVM, Docker, [microsandbox](https://github.com/superradcompany/microsandbox)
+`msb` 0.8+ and Python 3.10+. `ce doctor` tells you what is missing. Full setup:
+[docs/setup.md](docs/setup.md).
 
-```
-[ok ] docker: 29.9.2
-[ok ] msb: msb 0.8.3
-[ok ] msb --secret: protected secrets available
-[ok ] systemd-creds: encrypted logins
-[-- ] login opencode-go: missing — `ce login opencode-go`
-```
+## Let your agent set it up
 
-### 3. Log in to OpenCode Go
+Your agent can install the tooling; the key stays with you. Paste this into a
+coding agent with shell access:
 
-Get an API key from your [OpenCode Go](https://opencode.ai/auth) account, then:
+```text
+Set up CE (Context Environments) on this machine:
+1. Clone https://github.com/GotinhaAzul/context-environments.
+2. Symlink ./ce into a directory on PATH (e.g. ~/.local/bin/ce).
+3. Run `ce doctor` and fix what it reports: Docker access, msb, PyYAML, systemd-creds.
+4. Create a recipe for this project with `ce new <role> --from development` and show me the YAML.
 
-```bash
-ce login
-```
-
-The prompt doesn't echo what you type. CE checks the key against `opencode.ai`
-(a rejected key is not saved), encrypts it with `systemd-creds --user`, and
-stores it in `~/.config/ce/logins/`. For scripts:
-`printf %s "$KEY" | ce login opencode-go --stdin`.
-
-Other login commands:
-
-```bash
-ce logins            # state and source, never the key itself
-ce logins --check    # test the stored key against the provider
-ce logout opencode-go
+Stop before `ce login`: I will enter the model key myself.
+Never read ~/.ssh, .env files or credential stores.
 ```
 
-If `OPENCODE_API_KEY` is set in your shell, it takes precedence over the stored
-login.
+## How it works
 
-### 4. Tell the agent about you (optional)
+1. **Recipe.** A YAML file declares the role: base image, packages, build steps,
+   context layers, skills, network policy, harness and logins.
+2. **Installs.** The first run builds an OCI image and caches it by a hash of
+   base + tools + build + harness. Editing context, skills, model or network
+   never triggers a rebuild.
+3. **Work.** Each session boots a microVM with the prepared `AGENTS.md`, skills
+   and an empty workspace. Exit and it is gone, unless you mounted a project.
 
-Put Markdown files in `~/.config/ce/user/` (for example `AGENTS.md` with "reply
-briefly, use Conventional Commits"). Every session loads them as the **user**
-context layer. Until that directory exists, the example in
-[`user/AGENTS.md`](user/AGENTS.md) is used; copy it as a starting point:
+### The key never enters the VM
 
-```bash
-mkdir -p ~/.config/ce/user && cp user/AGENTS.md ~/.config/ce/user/
+```mermaid
+sequenceDiagram
+    participant H as Host
+    participant C as ce
+    participant M as msb
+    participant V as microVM
+    participant X as msb proxy
+    participant P as Provider
+    H->>C: encrypted login (systemd-creds)
+    C->>M: msb create --secret KEY@provider
+    M->>V: placeholder only
+    V->>X: request to the provider host
+    X->>P: real key substituted
+    P-->>V: response
+    Note over X: any other host gets secret_policy_denied
 ```
 
-### 5. Run
+The key never enters the VM's memory, files or environment, and is never
+written to a manifest or lockfile. A compromised agent can spend your quota
+while the session lives; it cannot take the key with it.
 
-```bash
-ce recipes                        # what's available
-ce development                    # OpenCode TUI: git, curl
-ce frontend --workspace .         # mount the current directory at /root/projects
-ce run development -- git --version            # one-off command, then destroy
-ce frontend --model opencode-go/glm-5.3        # override the model
-```
-
-The first run of a recipe builds its image (a few minutes for `frontend`);
-later runs start in seconds.
+Caveat: if the provider's API echoed the auth header back in a response, the key
+would reach the VM. The current provider does not.
 
 ## Recipes
-
-A recipe is the whole definition of a role. `recipes/frontend.yaml`, trimmed:
 
 ```yaml
 spec_version: 1
 name: frontend
-version: 0.1.0
-description: "Frontend development with Node, pnpm and headless Chromium"
-
-base: node@sha256:49f7adaf…               # pinned base image
+base: node@sha256:49f7adaf…
 tools:
-  system: [git, curl, ca-certificates, jq]
+  system: [git, curl, jq]
 build:
   - npm install --global pnpm@12.23.0
-
-workspace:
-  guest: /root/projects
-  dirs: [/root/screenshots, /root/artifacts]
-
-context:                                   # higher precedence wins conflicts
-  - { source: user,    precedence: 0 }     # ~/.config/ce/user
-  - { source: role,    precedence: 1 }     # recipes/role/
-  - { source: project, precedence: 2 }     # AGENTS.md in --workspace
-
+context:
+  - { source: user,    precedence: 0 }   # ~/.config/ce/user
+  - { source: role,    precedence: 1 }   # roles/frontend/
+  - { source: project, precedence: 2 }   # AGENTS.md in --workspace
 limits:
-  network: allowlist                       # none | allowlist | open
-  network_allow: [github.com, registry.npmjs.org, opencode.ai]
-
-agent:
-  harness: opencode
-  version: "2.4.3"
-  model: opencode-go/deepseek-v4.1-flash
-
-logins: [opencode-go]
-skills: [./skills/frontend, ./skills/browser]
+  network: allowlist
+  network_allow: [github.com, registry.npmjs.org]
+skills: [./skills/frontend]
 ```
 
-Recipes are found by name in the current directory, `~/.config/ce/recipes/`,
-this repo's `recipes/`, and any directory in `$CE_RECIPE_PATH`.
+`ce new <name>` writes a commented recipe; `ce check <name>` validates it and
+reports warnings. The same file also pins the harness, model and logins.
+Full field reference: [docs/recipes.md](docs/recipes.md).
 
-The `user` and `role` layer contents are inlined into the generated `AGENTS.md`
-(`## User preferences` and `## Role rules`), so the agent follows them without
-having to open a file. The `project` layer stays referenced because it is
-untrusted input.
+## Harnesses
 
-### Create your own
+CE is harness-agnostic by design: a harness is a pinned binary, an entrypoint
+and an optional HTTP surface, declared in the recipe.
 
-```bash
-ce new data-tools
-```
+**OpenCode is the only native adapter today** (2.4.3, SHA256-verified). Claude
+Code, Codex, Gemini CLI or your own harness fit the same contract. We invite PRs
+adding extensions for other harnesses — the adapter surface is intentionally
+small (see `OPENCODE_RELEASES` in `ce`).
 
-It asks a few questions, each with a default you can accept with Enter: a
-description, a base image (`ubuntu`, `node`, `python` or any Debian/Ubuntu
-image), extra packages, extra hosts the agent may reach, the model, and whether
-to add a role-rules file or a skill. It pins the base image by digest, writes a
-commented recipe to `~/.config/ce/recipes/data-tools.yaml`, and checks it.
+## Automation
 
-```
-~/.config/ce/recipes/
-├── data-tools.yaml             # the recipe
-├── roles/data-tools/AGENTS.md  # rules for this role (the "role" layer)
-└── skills/data-tools/SKILL.md  # optional skill installed into OpenCode
-```
-
-Then edit, check, and run:
-
-```bash
-ce check data-tools           # summary + warnings (unpinned base, missing login, open network…)
-ce check data-tools --build   # also build the image
-ce data-tools --workspace ~/code/my-project
-```
-
-Other ways to start:
-
-```bash
-ce new my-frontend --from frontend      # copy an existing recipe and adapt it
-ce new ci-runner -y --base node --package make --allow api.example.com --role
-```
-
-`-y` skips the questions and uses the flags plus defaults, which is handy for
-scripts and for other agents.
-
-### Recipe fields
-
-| Field | Meaning |
-|---|---|
-| `spec_version`, `name`, `version`, `description` | identity; `name` is `a-z0-9-` |
-| `base` | OCI image, ideally `image@sha256:…`; Debian/Ubuntu (packages use `apt`) |
-| `tools.system` | apt packages baked into the image |
-| `build` | shell steps baked into the image, in order |
-| `workspace.guest` / `mode` / `dirs` | where the agent works, `rw`/`ro`, extra directories to create |
-| `context` | layers `user`, `role`, `project` with a `precedence` (higher wins) |
-| `limits.network` | `none`, `allowlist` (+ `network_allow`) or `open` |
-| `agent.harness` / `version` / `model` | `opencode`, a pinned version, `provider/model` |
-| `logins` | logins handed over as placeholders, e.g. `[opencode-go]` |
-| `skills` | directories with a `SKILL.md`, relative to the recipe |
-
-The image is cached by a hash of `base + tools.system + build + agent`, so
-editing context, skills, model or network never triggers a rebuild. Every run
-writes a `context-env.lock` (into the mounted workspace, or the session cache)
-recording exactly which image, layers and skills the session got.
-
-## Driving it from another agent
-
-`--headless` starts the VM with the OpenCode server inside and prints JSON for
-an outside agent or script:
+`--headless` starts a persistent sandbox and prints JSON with the API URL,
+password and sandbox name:
 
 ```bash
 out=$(ce frontend --headless)
 sandbox=$(jq -r .sandbox <<<"$out")
-curl -u "opencode:$(jq -r .api_password <<<"$out")" "$(jq -r .api_url <<<"$out")/api/session"
-
-ce exec "$sandbox" -- sh -c 'cd /root/projects && pnpm test'
-ce cp "$sandbox:/root/screenshots/home.png" ./home.png
-ce rm "$sandbox"          # or: ce rm --all
 ```
 
-The API listens only on `127.0.0.1`. [`skills/ce/SKILL.md`](skills/ce/SKILL.md)
-teaches an agent the full workflow.
+`ce exec`, `ce cp`, `ce logs` and `ce rm` operate on it. Details:
+[docs/automation.md](docs/automation.md).
 
-## Status and limits
+## Status
 
-This is an early release: one harness (OpenCode 2.4.3), one login provider
-(OpenCode Go), and Debian/Ubuntu images only. Not done yet: git credentials
-(the same secret mechanism can carry a `GH_TOKEN`), persistent volumes, recipe
-imports/registry/signing, and exposing the API beyond loopback. Adding a login
-provider means adding an entry to `LOGINS` in `ce` (environment variable,
-allowed hosts, validation URL).
+Early prototype. One native harness (OpenCode), one login provider (OpenCode
+Go), Debian/Ubuntu bases. Not done yet: git credentials, persistent volumes,
+recipe registry/signing, and exposing the API beyond loopback.
 
-Caveat on the login guarantee: the agent can't read the key, but if the
-provider's API ever echoed the auth header back in a response, the key would
-reach the VM. OpenCode Go's API doesn't.
+The idea is the point: fork it and change the parts that do not fit.
+
+## Contributing
+
+Contributions are welcome, especially:
+
+- **harness adapters** — Claude Code, Codex, Gemini CLI, or your own.
+- **login providers** — add an entry to `LOGINS` in `ce` with the environment
+  variable, allowed hosts and validation URL.
+- **recipes** — real roles, small and reproducible.
+- **docs** — the setup, recipe and automation guides.
+
+Run the tests before opening a PR:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+For a large change, open an issue first so we can agree on the shape.
+
+## Documentation
+
+- [Setup](docs/setup.md) — requirements, install, login, context, run.
+- [Recipes](docs/recipes.md) — fields, `ce new`, cache and lockfile.
+- [Automation](docs/automation.md) — headless API, exec, copy, cleanup.
+- [Agent skill](skills/ce/SKILL.md) — the workflow an agent follows.
 
 ## License
 
