@@ -884,8 +884,9 @@ def render_agents_md(recipe: dict[str, Any], layers: list[dict[str, Any]]) -> st
             [
                 "## Role rules",
                 "",
-                f"The full rules are in `{role['guest']}`. Read them when the "
-                "task calls for it.",
+                role["content"].strip(),
+                "",
+                f"The full layer is also at `{role['guest']}`.",
                 "",
             ]
         )
@@ -904,7 +905,7 @@ def render_agents_md(recipe: dict[str, Any], layers: list[dict[str, Any]]) -> st
             ]
         )
 
-    lines.extend(["## Workspace", "", f"- `{recipe['guest']}` (rw)"])
+    lines.extend(["## Workspace", "", f"- `{recipe['guest']}` ({recipe['mode']})"])
     for directory in recipe["workspace_dirs"]:
         lines.append(f"- `{directory}`")
     lines.append("")
