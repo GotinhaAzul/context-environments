@@ -63,6 +63,10 @@ can't take the key with it.
 - Linux x86-64 with KVM (microsandbox runs real microVMs)
 - [Docker](https://docs.docker.com/engine/install/): your user must be in the
   `docker` group (log in again after `usermod -aG docker $USER`)
+  Run `msb` lifecycle commands (`ce stop`, `ce rm`, `ce exec`) in the same
+  docker-group context that created the sandbox: if the shell started before the
+  group was added, use `newgrp docker` or log in again, otherwise msb can fail
+  with `cannot prove runtime ownership`.
 - [microsandbox](https://github.com/superradcompany/microsandbox) `msb`
   **0.8 or newer** (protected secrets need `msb create --secret`)
 - Python 3.10+ with PyYAML (`pip install pyyaml`, or your distro's package)
@@ -177,6 +181,11 @@ skills: [./skills/frontend, ./skills/browser]
 
 Recipes are found by name in the current directory, `~/.config/ce/recipes/`,
 this repo's `recipes/`, and any directory in `$CE_RECIPE_PATH`.
+
+The `user` and `role` layer contents are inlined into the generated `AGENTS.md`
+(`## User preferences` and `## Role rules`), so the agent follows them without
+having to open a file. The `project` layer stays referenced because it is
+untrusted input.
 
 ### Create your own
 
