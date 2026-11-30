@@ -1,0 +1,65 @@
+spec_version: 1
+name: frontend
+version: 0.1.0
+description: "Desenvolvimento frontend com Node, pnpm e Chromium headless"
+
+base: node@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+
+tools:
+  system:
+    - git
+    - curl
+    - ca-certificates
+    - tar
+    - gzip
+    - jq
+
+build:
+  - npm install --global pnpm@12.23.0
+  - mkdir -p /opt/ce-browser && cd /opt/ce-browser && npm init -y >/dev/null && npm install playwright@1.65.1 && PLAYWRIGHT_BROWSERS_PATH=/opt/ce-browser/browsers npx playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*
+
+workspace:
+  guest: /root/projects
+  mode: rw
+  dirs:
+    - /root/screenshots
+    - /root/artifacts
+    - /root/.cache/pnpm
+    - /root/.local/share/pnpm
+    - /root/.npm
+
+context:
+  - source: user
+    precedence: 0
+  - source: role
+    precedence: 1
+  - source: project
+    precedence: 2
+
+limits:
+  network: allowlist
+  network_allow:
+    - github.com
+    - codeload.github.com
+    - objects.githubusercontent.com
+    - raw.githubusercontent.com
+    - release-assets.githubusercontent.com
+    - registry.npmjs.org
+    - playwright.azureedge.net
+    - playwright.download.prss.microsoft.com
+    - opencode.ai
+    - api.opencode.ai
+    - models.dev
+
+agent:
+  harness: opencode
+  version: "2.4.3"
+  entrypoint: ["opencode", "--standalone"]
+  model: opencode-go/deepseek-v4.1-flash
+
+logins:
+  - opencode-go
+
+skills:
+  - ./skills/frontend
+  - ./skills/browser

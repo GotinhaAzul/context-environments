@@ -1,0 +1,53 @@
+spec_version: 1
+name: development
+version: 0.1.0
+description: "Ambiente de desenvolvimento com git, curl e OpenCode"
+
+base: ubuntu@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+
+tools:
+  system:
+    - git
+    - curl
+    - ca-certificates
+    - tar
+    - gzip
+
+workspace:
+  guest: /root/projects
+  mode: rw
+
+context:
+  - source: user
+    precedence: 0
+  - source: role
+    precedence: 1
+  - source: project
+    precedence: 2
+
+limits:
+  network: allowlist
+  network_allow:
+    - github.com
+    - codeload.github.com
+    - objects.githubusercontent.com
+    - raw.githubusercontent.com
+    - release-assets.githubusercontent.com
+    - pypi.org
+    - files.pythonhosted.org
+    - registry.npmjs.org
+    - opencode.ai
+    - api.opencode.ai
+    - models.dev
+
+agent:
+  harness: opencode
+  version: "2.4.3"
+  entrypoint: ["opencode", "--standalone"]
+  model: opencode-go/deepseek-v4.1-flash
+
+logins:
+  - opencode-go
+
+skills:
+  - ./skills/ce-context
