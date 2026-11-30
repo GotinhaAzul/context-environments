@@ -1,5 +1,10 @@
 # CE — Context Environments
 
+> **This is an idea, not a product.** CE is a working prototype of what
+> coding-agent environments could be. Expect rough edges; everything here — the
+> recipe format, the context layers, the secret proxy — is meant to be changed.
+> Fork it, rewrite it, make it yours.
+
 **One command gives a coding agent a fresh, disposable microVM that already has
 the right tools, your preferences, its skills, and a working model login, but
 never sees your API key.**
