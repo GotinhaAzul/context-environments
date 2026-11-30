@@ -13,14 +13,14 @@ network policy. Two layers matter:
 - **Work** — per-session context, skills, empty workspace and manifest. Destroyed
   with the sandbox.
 
-The project lives at `~/Base/projects/CE` by default:
+Locate the runner first:
 
 ```bash
-CE_DIR="${CE_DIR:-$HOME/Base/projects/CE}"
-CE="$CE_DIR/ce"
+CE="$(command -v ce || echo "${CE_DIR:?set CE_DIR to the repo}/ce")"
+CE_DIR="${CE_DIR:-$(dirname "$(readlink -f "$CE")")}"
 ```
 
-`ce` is normally on `PATH` (`~/.local/bin/ce`); otherwise call it through `$CE`.
+Always call it through `$CE`.
 Run `"$CE" doctor` first when something looks off.
 
 ## Prerequisites
@@ -42,6 +42,18 @@ Run `"$CE" doctor` first when something looks off.
 $CE_DIR/recipes/development.yaml   git, curl, OpenCode
 $CE_DIR/recipes/frontend.yaml      Node 24, pnpm, Playwright/Chromium, frontend skills
 ```
+
+`"$CE" recipes` lists every recipe it can find. To make a new one without
+questions, use flags and `-y`; then validate it:
+
+```bash
+"$CE" new data-tools -y --base python --package sqlite3 --allow api.example.com --role
+"$CE" new my-frontend -y --from frontend      # copy and adapt an existing recipe
+"$CE" check data-tools                       # summary + warnings; --build builds it
+```
+
+New recipes go to `~/.config/ce/recipes/` (`--dir` to change). Role rules go in
+`roles/<name>/AGENTS.md` next to the recipe.
 
 Build or refresh the cached Installs image:
 

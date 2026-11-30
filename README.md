@@ -84,9 +84,9 @@ layer, logins and recipes, and tells you what to fix:
 ```
 [ok ] docker: 29.9.2
 [ok ] msb: msb 0.8.3
-[ok ] msb --secret: segredos protegidos disponíveis
-[ok ] systemd-creds: logins cifrados
-[-- ] login opencode-go: ausente — `ce login opencode-go`
+[ok ] msb --secret: protected secrets available
+[ok ] systemd-creds: encrypted logins
+[-- ] login opencode-go: missing — `ce login opencode-go`
 ```
 
 ### 3. Log in to OpenCode Go
@@ -116,9 +116,13 @@ login.
 ### 4. Tell the agent about you (optional)
 
 Put Markdown files in `~/.config/ce/user/` (for example `AGENTS.md` with "reply
-in Portuguese, use Conventional Commits"). Every session loads them as the
-**user** context layer. Until that directory exists, the example in `user/` is
-used.
+briefly, use Conventional Commits"). Every session loads them as the **user**
+context layer. Until that directory exists, the example in
+[`user/AGENTS.md`](user/AGENTS.md) is used; copy it as a starting point:
+
+```bash
+mkdir -p ~/.config/ce/user && cp user/AGENTS.md ~/.config/ce/user/
+```
 
 ### 5. Run
 
@@ -141,7 +145,7 @@ A recipe is the whole definition of a role. `recipes/frontend.yaml`, trimmed:
 spec_version: 1
 name: frontend
 version: 0.1.0
-description: "Desenvolvimento frontend com Node, pnpm e Chromium headless"
+description: "Frontend development with Node, pnpm and headless Chromium"
 
 base: node@sha256:49f7adaf…               # pinned base image
 tools:
@@ -172,8 +176,64 @@ skills: [./skills/frontend, ./skills/browser]
 ```
 
 Recipes are found by name in the current directory, `~/.config/ce/recipes/`,
-this repo's `recipes/`, and any directory in `$CE_RECIPE_PATH`. Copy one and
-edit it to make a new role.
+this repo's `recipes/`, and any directory in `$CE_RECIPE_PATH`.
+
+### Create your own
+
+```bash
+ce new data-tools
+```
+
+It asks a few questions, each with a default you can accept with Enter: a
+description, a base image (`ubuntu`, `node`, `python` or any Debian/Ubuntu
+image), extra packages, extra hosts the agent may reach, the model, and whether
+to add a role-rules file or a skill. It pins the base image by digest, writes a
+commented recipe to `~/.config/ce/recipes/data-tools.yaml`, and checks it.
+
+```
+~/.config/ce/recipes/
+├── data-tools.yaml             # the recipe
+├── roles/data-tools/AGENTS.md  # rules for this role (the "role" layer)
+└── skills/data-tools/SKILL.md  # optional skill installed into OpenCode
+```
+
+Then edit, check, and run:
+
+```bash
+ce check data-tools           # summary + warnings (unpinned base, missing login, open network…)
+ce check data-tools --build   # also build the image
+ce data-tools --workspace ~/code/my-project
+```
+
+Other ways to start:
+
+```bash
+ce new my-frontend --from frontend      # copy an existing recipe and adapt it
+ce new ci-runner -y --base node --package make --allow api.example.com --role
+```
+
+`-y` skips the questions and uses the flags plus defaults, which is handy for
+scripts and for other agents.
+
+### Recipe fields
+
+| Field | Meaning |
+|---|---|
+| `spec_version`, `name`, `version`, `description` | identity; `name` is `a-z0-9-` |
+| `base` | OCI image, ideally `image@sha256:…`; Debian/Ubuntu (packages use `apt`) |
+| `tools.system` | apt packages baked into the image |
+| `build` | shell steps baked into the image, in order |
+| `workspace.guest` / `mode` / `dirs` | where the agent works, `rw`/`ro`, extra directories to create |
+| `context` | layers `user`, `role`, `project` with a `precedence` (higher wins) |
+| `limits.network` | `none`, `allowlist` (+ `network_allow`) or `open` |
+| `agent.harness` / `version` / `model` | `opencode`, a pinned version, `provider/model` |
+| `logins` | logins handed over as placeholders, e.g. `[opencode-go]` |
+| `skills` | directories with a `SKILL.md`, relative to the recipe |
+
+The image is cached by a hash of `base + tools.system + build + agent`, so
+editing context, skills, model or network never triggers a rebuild. Every run
+writes a `context-env.lock` (into the mounted workspace, or the session cache)
+recording exactly which image, layers and skills the session got.
 
 ## Driving it from another agent
 
@@ -195,12 +255,17 @@ teaches an agent the full workflow.
 
 ## Status and limits
 
-This is an MVP: one harness (OpenCode 2.4.3) and one login provider (OpenCode
-Go), and `apt`-based images only. Not done yet: git credentials (the same
-secret mechanism will carry a `GH_TOKEN`), persistent volumes, recipe
+This is an early release: one harness (OpenCode 2.4.3), one login provider
+(OpenCode Go), and Debian/Ubuntu images only. Not done yet: git credentials
+(the same secret mechanism can carry a `GH_TOKEN`), persistent volumes, recipe
 imports/registry/signing, and exposing the API beyond loopback. Adding a login
 provider means adding an entry to `LOGINS` in `ce` (environment variable,
 allowed hosts, validation URL).
 
-The CLI messages are in Portuguese. The full reference, in Portuguese, is in
-[`docs/referencia.md`](docs/referencia.md).
+Caveat on the login guarantee: the agent can't read the key, but if the
+provider's API ever echoed the auth header back in a response, the key would
+reach the VM. OpenCode Go's API doesn't.
+
+## License
+
+[MIT](LICENSE)

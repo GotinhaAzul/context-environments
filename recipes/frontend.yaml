@@ -1,7 +1,7 @@
 spec_version: 1
 name: frontend
 version: 0.1.0
-description: "Desenvolvimento frontend com Node, pnpm e Chromium headless"
+description: "Frontend development with Node, pnpm and headless Chromium"
 
 base: node@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
 
