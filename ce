@@ -1609,7 +1609,8 @@ def cmd_recipes(args: argparse.Namespace) -> int:
     for name, path in list_recipes():
         try:
             recipe = load_recipe(path)
-        except CeError:
+        except CeError as exc:
+            log(f"warning: skipping invalid recipe {path}: {exc}")
             continue
         extras = []
         if recipe["logins"]:
@@ -1819,7 +1820,7 @@ def cmd_new(args: argparse.Namespace) -> int:
 
     if args.copy_from:
         source = resolve_recipe(args.copy_from)
-        load_recipe(source)
+        source_recipe = load_recipe(source)
         text = source.read_text(encoding="utf-8")
         text = re.sub(r"(?m)^name:.*$", f"name: {name}", text, count=1)
         text = re.sub(r"(?m)^version:.*$", "version: 0.1.0", text, count=1)
@@ -1833,6 +1834,12 @@ def cmd_new(args: argparse.Namespace) -> int:
         directory.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
         log(f"copied {source} → {target}")
+        # Copy the role layer too, otherwise the new recipe silently loses it.
+        source_role = role_dir(source_recipe)
+        destination_role = directory / "roles" / name
+        if source_role.is_dir() and source_role.resolve() != destination_role.resolve():
+            shutil.copytree(source_role, destination_role, dirs_exist_ok=True)
+            log(f"role rules: {destination_role}")
     else:
         description = args.description or (
             ask("One-line description", f"{name} environment") if interactive else f"{name} environment"
