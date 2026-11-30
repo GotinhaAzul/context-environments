@@ -1306,7 +1306,8 @@ def start_headless(
     return metadata
 
 
-def destroy(sandbox_name: str) -> bool:
+def destroy(sandbox_name: str) -> str:
+    """Remove a sandbox. Returns "removed", "absent" or "failed"."""
     stop = run(["msb", "stop", sandbox_name], capture=True)
     if stop.returncode == 0:
         result = run(["msb", "rm", sandbox_name], capture=True)
@@ -1316,12 +1317,17 @@ def destroy(sandbox_name: str) -> bool:
         result = run(["msb", "rm", "-f", sandbox_name], capture=True)
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()
-        if "not found" not in detail.lower():
+        if "not found" in detail.lower():
+            status = "absent"
+        else:
             log(f"warning: cannot remove {sandbox_name}: {detail}")
-            return False
-    for suffix in (".json", ".lock"):
-        (SESSION_CACHE / f"{sandbox_name}{suffix}").unlink(missing_ok=True)
-    return True
+            status = "failed"
+    else:
+        status = "removed"
+    if status != "failed":
+        for suffix in (".json", ".lock"):
+            (SESSION_CACHE / f"{sandbox_name}{suffix}").unlink(missing_ok=True)
+    return status
 
 
 def cmd_build(args: argparse.Namespace) -> int:
@@ -1522,12 +1528,20 @@ def cmd_rm(args: argparse.Namespace) -> int:
         names.extend(name for name in ce_sandboxes() if name not in names)
         if not names:
             log("no ce-* sandboxes found")
+            return 0
     elif not names:
         die("usage: ce rm <sandbox>... | ce rm --all")
+    code = 0
     for sandbox_name in names:
-        if destroy(sandbox_name):
+        status = destroy(sandbox_name)
+        if status == "removed":
             log(f"removed: {sandbox_name}")
-    return 0
+        elif status == "absent":
+            log(f"not found: {sandbox_name}")
+            code = 1
+        else:
+            code = 1
+    return code
 
 
 def cmd_login(args: argparse.Namespace) -> int:
