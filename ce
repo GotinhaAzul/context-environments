@@ -685,22 +685,40 @@ def build_installs_image(
             die("failed to import the image into microsandbox")
 
 
-def ensure_installs(
-    recipe: dict[str, Any], *, no_build: bool = False
-) -> dict[str, Any]:
-    require_tools()
-    base_ref = resolve_base(recipe["base"])
+def installs_cache_paths(
+    recipe: dict[str, Any], base_ref: str
+) -> tuple[str, str, Path]:
     digest = installs_hash(
         base_ref, recipe["packages"], recipe["agent"], recipe["build"]
     )
     image = f"ce/installs:{digest[:16]}"
     marker = CACHE_DIR / "installs" / f"{digest}.json"
+    return digest, image, marker
 
-    if marker.is_file() and msb_image_exists(image):
-        return json.loads(marker.read_text(encoding="utf-8"))
 
-    if no_build:
-        die(f"Installs not cached: {image} (run `ce build`)")
+def ensure_installs(
+    recipe: dict[str, Any], *, no_build: bool = False
+) -> dict[str, Any]:
+    pinned = "@sha256:" in recipe["base"]
+    if pinned:
+        # A digest-pinned base needs no resolution, so a cached image can run
+        # without a live Docker daemon.
+        base_ref = recipe["base"]
+        digest, image, marker = installs_cache_paths(recipe, base_ref)
+        if marker.is_file() and msb_image_exists(image):
+            return json.loads(marker.read_text(encoding="utf-8"))
+        if no_build:
+            die(f"Installs not cached: {image} (run `ce build`)")
+        require_tools()
+    else:
+        # A tag must be resolved to a digest, which needs Docker.
+        require_tools()
+        base_ref = resolve_base(recipe["base"])
+        digest, image, marker = installs_cache_paths(recipe, base_ref)
+        if marker.is_file() and msb_image_exists(image):
+            return json.loads(marker.read_text(encoding="utf-8"))
+        if no_build:
+            die(f"Installs not cached: {image} (run `ce build`)")
 
     build_installs_image(recipe, base_ref, image, digest)
     data = {
