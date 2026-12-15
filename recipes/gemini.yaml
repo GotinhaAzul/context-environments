@@ -1,0 +1,19 @@
+spec_version: 1
+name: gemini
+version: 0.1.0
+description: "Experimental gemini CLI, offline profile and read-only mount"
+
+base: node@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
+tools:
+  system: [ca-certificates, curl, git, gzip, tar]
+
+workspace:
+  guest: /root/projects
+  mode: ro
+
+limits:
+  network: none
+
+agent:
+  harness: gemini
+  version: "0.74.0"
