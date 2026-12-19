@@ -1,7 +1,9 @@
 # Automation
 
 `--headless` creates a persistent sandbox, starts the agent's HTTP server inside
-and prints JSON for an outside agent or script:
+and prints one JSON document on stdout for an outside agent or script.
+Pull, build, and image import progress go to stderr, including on the first
+run:
 
 ```bash
 out=$(ce frontend --headless)
@@ -21,6 +23,10 @@ Fields include `sandbox`, `api_url`, `api_user`, `api_password`, `api_job`,
 - The password is also stored in `~/.cache/ce/sessions/<sandbox>.json` with mode
   `0600`; `ce ls --json` redacts it.
 - `ce logs <sandbox>` includes the generated password — treat it as a secret.
+- `ce ls --json` combines runtime sessions with local metadata for both
+  headless and `--keep` runs. The `present` field means the sandbox exists
+  (including stopped sandboxes), not that it is running. It can be `null`
+  when an older or unavailable runtime cannot confirm existence.
 
 ## Operate a running sandbox
 

@@ -142,10 +142,19 @@ Full field reference: [docs/recipes.md](docs/recipes.md).
 CE is harness-agnostic by design: a harness is a pinned binary, an entrypoint
 and an optional HTTP surface, declared in the recipe.
 
-**OpenCode is the only native adapter today** (2.4.3, SHA256-verified). Claude
-Code, Codex, Gemini CLI or your own harness fit the same contract. We invite PRs
-adding extensions for other harnesses — the adapter surface is intentionally
-small (see `OPENCODE_RELEASES` in `ce`).
+**OpenCode remains the default** for `ce new`, `development` and `frontend`.
+Only OpenCode supports the login proxy and HTTP sessions. Four experimental
+recipes add **Codex CLI, Claude Code, Pi and Gemini CLI** with isolated guest
+profiles. They start offline, with no provider login and read-only mounts.
+
+```bash
+ce plan codex --json                         # local only: no build, VM or login
+ce run pi -- pi --version                    # requires Docker/msb/KVM
+ce run development --prompt-file task.txt    # native one-shot JSONL, not HTTP
+```
+
+See [harnesses](docs/harnesses.md) for exact versions, context and skill
+paths, provider limitations and what has been verified.
 
 ## Automation
 
@@ -162,8 +171,8 @@ sandbox=$(jq -r .sandbox <<<"$out")
 
 ## Status
 
-Early prototype. One native harness (OpenCode), one login provider (OpenCode
-Go), Debian/Ubuntu bases. Not done yet: git credentials, persistent volumes,
+Early prototype. Five CLI adapters, one login provider (OpenCode Go),
+Debian/Ubuntu bases. Not done yet: git credentials, persistent volumes,
 recipe registry/signing, and exposing the API beyond loopback.
 
 The idea is the point: fork it and change the parts that do not fit.
@@ -172,7 +181,7 @@ The idea is the point: fork it and change the parts that do not fit.
 
 Contributions are welcome, especially:
 
-- **harness adapters** — Claude Code, Codex, Gemini CLI, or your own.
+- **harness adapters** — verify guest discovery for the experimental adapters or add your own.
 - **login providers** — add an entry to `LOGINS` in `ce` with the environment
   variable, allowed hosts and validation URL.
 - **recipes** — real roles, small and reproducible.

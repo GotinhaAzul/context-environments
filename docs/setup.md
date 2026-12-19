@@ -26,10 +26,14 @@ ce doctor
 ```
 
 `ce doctor` checks Docker, msb, secret support, systemd-creds, your context
-layer, logins and recipes, and tells you what to fix:
+layer, logins and recipes, and tells you what to fix. It also checks whether
+the user running CE can access `/dev/kvm`. If you are only running
+digest-pinned recipes whose images are already cached, use `ce doctor --cached`
+to check the local runtime without requiring Docker:
 
 ```
-[ok ] docker: 29.9.2
+[ok ] KVM (local VM runtime): /dev/kvm
+[ok ] Docker (image builds): 29.9.2
 [ok ] msb: msb 0.8.3
 [ok ] msb --secret: protected secrets available
 [ok ] systemd-creds: encrypted logins

@@ -161,9 +161,10 @@ def make_layer(source: str, precedence: int, content: str) -> dict[str, object]:
         "precedence": precedence,
         "guest": f"/root/ce/context/{source}.md",
         "content": content,
+        "payload": (content + "\n").encode("utf-8"),
         "files": [],
-        "sha256": ce.sha256_text(content),
-        "bytes": len(content.encode("utf-8")),
+        "sha256": ce.sha256_text(content + "\n"),
+        "bytes": len((content + "\n").encode("utf-8")),
     }
 
 
