@@ -1,0 +1,19 @@
+spec_version: 1
+name: claude
+version: 0.1.0
+description: "Experimental claude CLI, offline profile and read-only mount"
+
+base: ubuntu@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+tools:
+  system: [ca-certificates, curl, git, gzip, tar]
+
+workspace:
+  guest: /root/projects
+  mode: ro
+
+limits:
+  network: none
+
+agent:
+  harness: claude
+  version: "2.1.348"

@@ -6,7 +6,7 @@ description: Create and drive Context Environment microVMs with the ce runner (r
 # Context Environments (`ce`)
 
 `ce` materializes a declarative recipe as a microVM. The recipe describes the
-role: base image, tools, OpenCode harness, skills, context layers, workspace and
+role: base image, tools, agent harness, skills, context layers, workspace and
 network policy. Two layers matter:
 
 - **Installs** — cached OCI image with base + tools + harness. Built once.
@@ -30,11 +30,17 @@ Run `"$CE" doctor` first when something looks off.
 - `msb` (microsandbox) installed.
 - `jq` for parsing JSON output.
 - User context: `~/.config/ce/user/`, else the repo's `user/` (automatic).
-- Model login: recipes declare `logins: [opencode-go]`. The owner stores the key
+- OpenCode login: recipes may declare `logins: [opencode-go]`. The owner stores the key
   once with `ce login` (hidden prompt, encrypted with systemd-creds). Check with
   `"$CE" logins` — never ask for, print or pass the key yourself. If it is
   missing, `--headless` fails with instructions; ask the owner to run
   `ce login` (or use `--no-login`).
+- Inspect `ce plan <recipe> --json` before running an unfamiliar recipe. Codex,
+  Claude, Pi and Gemini have experimental offline recipes and no CE login or
+  HTTP server. Never copy host profiles or bypass trust or sandbox checks.
+  `ce run <recipe> --prompt-file task.txt` streams native JSON or JSONL for
+  one task; check the exit code and the CLI's final event before reporting
+  success. See [harnesses](../../docs/harnesses.md).
 
 ## Recipes
 
@@ -213,7 +219,7 @@ Run lifecycle commands in the same Docker-group context that created the VM.
 | `Docker daemon inacessível` | `docker info`; start Docker or `newgrp docker` |
 | `OpenCode server ... não respondeu` | `ce logs <sandbox>`, check port conflict with `--api-port` |
 | `ce rm` fails | run under the Docker group; fallback `msb rm -f <sandbox>` |
-| No context loaded | check `/root/.config/opencode/AGENTS.md` and `ce logs` |
+| No context loaded | check the guide path in `ce plan <recipe> --json` and `ce logs` |
 | Browser missing | verify `/opt/ce-browser` and the `frontend` Installs image |
 | Port conflict | start with `--api-port <free-port>` |
 

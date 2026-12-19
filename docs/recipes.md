@@ -29,7 +29,7 @@ limits:
   network_allow: [github.com, registry.npmjs.org, opencode.ai]
 
 agent:
-  harness: opencode                        # native adapter today
+  harness: opencode                        # default for generated recipes
   version: "2.4.3"
   model: opencode-go/deepseek-v4.1-flash
 
@@ -40,10 +40,10 @@ skills: [./skills/frontend, ./skills/browser]
 Recipes are found by name in the current directory, `~/.config/ce/recipes/`,
 this repo's `recipes/`, and any directory in `$CE_RECIPE_PATH`.
 
-The `user` and `role` layer contents are inlined into the generated `AGENTS.md`
+The `user` and `role` layer contents are inlined into OpenCode's generated `AGENTS.md`
 (`## User preferences` and `## Role rules`), so the agent follows them without
 having to open a file. The `project` layer stays referenced because it is
-untrusted input.
+untrusted input. See [harnesses](harnesses.md) for other profile layouts.
 
 ## Create your own
 
@@ -115,7 +115,8 @@ smoke test.
 | `workspace.guest` / `mode` / `dirs` | where the agent works, `rw`/`ro`, extra directories to create |
 | `context` | layers `user`, `role`, `project` with a `precedence` (higher wins) |
 | `limits.network` | `none`, `allowlist` (+ `network_allow`) or `open` |
-| `agent.harness` / `version` / `model` | the harness adapter, a pinned version, `provider/model` |
+| `agent.harness` / `version` / `model` | adapter, pinned version, native model ID (`provider/model` on OpenCode) |
+| `agent.provider` | Pi only; optional provider name, requires `agent.model` |
 | `logins` | logins handed over as placeholders, e.g. `[opencode-go]` |
 | `skills` | directories with a `SKILL.md`, relative to the recipe |
 
